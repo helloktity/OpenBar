@@ -51,7 +51,7 @@ func (a *application) intervalBar(t *ui.Theme, k palette) {
 	b.Children(func() {
 		ui.Row().Style(mygostyle.Height(mygostyle.Fill), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center)).Children(func() {
 			if !row {
-				ui.Text(iv.name()).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(t.Text), mygostyle.SingleLine(true), mygostyle.Width(float32(math.Ceil(float64(w)))+1))
+				ui.Text(iv.name()).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(t.Text), mygostyle.SingleLine(true), mygostyle.Width(float32(math.Ceil(float64(w)))+2))
 			}
 			ui.Icon(chevronIcon).Style(mygostyle.Width(10), mygostyle.Height(10), mygostyle.NoShrink(true), mygostyle.TextColor(t.TextMuted), mygostyle.Rotate(90))
 		})
@@ -173,7 +173,7 @@ func (a *application) intervalChip(t *ui.Theme, k palette, iv interval) {
 
 	w := ui.ShapeText(iv.name(), mygostyle.Of(mygostyle.FontSize(13), mygostyle.FontWeight(600)), 0).Width
 	b.Children(func() {
-		ui.Text(iv.name()).Label(lang.F("顶栏周期 %s", iv.name())).Style(mygostyle.FontSize(13), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.TextColor(col), mygostyle.GroupHover(mygostyle.TextColor(t.Text)), mygostyle.SingleLine(true), mygostyle.TextAlign(mygostyle.Center), mygostyle.Width(float32(math.Ceil(float64(w)))+1))
+		ui.Text(iv.name()).Label(lang.F("顶栏周期 %s", iv.name())).Style(mygostyle.FontSize(13), mygostyle.FontWeight(mygostyle.Weight(weight)), mygostyle.TextColor(col), mygostyle.GroupHover(mygostyle.TextColor(t.Text)), mygostyle.SingleLine(true), mygostyle.TextAlign(mygostyle.Center), mygostyle.Width(float32(math.Ceil(float64(w)))+2))
 	})
 	b.OnClick(func() {
 		a.setPopup(&a.ivMenu, false)

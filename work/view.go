@@ -1432,6 +1432,14 @@ func (a *application) results(c *ui.Context, t *ui.Theme, k palette) {
 		return
 	}
 	a.priceHits(q, shown)
+	// OANDA's prices carry no opening price, so its move comes from its bars.
+	var oanda []string
+	for _, h := range shown {
+		if market.IsOanda(h.Symbol) {
+			oanda = append(oanda, h.Symbol)
+		}
+	}
+	a.askDayOpens(oanda)
 	kind := rowFound
 	if a.symSearch {
 		kind = rowPicker
@@ -1608,9 +1616,11 @@ func (a *application) quoteRow(c *ui.Context, t *ui.Theme, k palette, sym string
 		}
 		if hasQ {
 			price = a.commaPrice(sym, q.Last)
-			// The watchlist's moves count from when the day began, the search's over 24 hours.
+			// The watchlist's moves count from when the day began, the search's
+			// over 24 hours. OANDA's prices carry no open, so it counts from
+			// the day's too, as it does on the watchlist.
 			chg, ok := q.Change(), true
-			if kind == rowWatched {
+			if kind == rowWatched || market.IsOanda(sym) {
 				chg, ok = a.change(sym, q)
 			}
 			if ok {

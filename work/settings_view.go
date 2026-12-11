@@ -525,11 +525,11 @@ func (a *application) oandaSettings(c *ui.Context, t *ui.Theme, k palette) {
 	section(c, t, "OANDA")
 	sectionNote(c, t, "OANDA 账户的外汇、金属和 CFD，K 线和价格都来自 OANDA 中间价；填好 Token 和账号后确认，搜索里会出现这个账户的全部品种。")
 	row(c, "环境", func() { a.dropdown(c, "环境", oandaEnvs, env, func(v string) { o.Live = v == "live" }) })
-	row(c, "API Token", func() {
-		ui.TextInput(c.Key("oanda-token"), &o.Token).Grow(1).MinWidth(0).Height(32).FontSize(13).Background(k.field).Label(lang.T("API Token"))
-	})
 	row(c, "账号", func() {
 		ui.TextInput(c.Key("oanda-account"), &o.Account).Grow(1).MinWidth(0).Height(32).FontSize(13).FontFeatures("tnum").Background(k.field).Label(lang.T("账号"))
+	})
+	row(c, "API Token", func() {
+		ui.TextInput(c.Key("oanda-token"), &o.Token).Grow(1).MinWidth(0).Height(32).FontSize(13).Background(k.field).Label(lang.T("API Token"))
 	})
 	ui.Column(c).FillWidth().Padding(4, 0, 0, 162).Gap(6).Children(func() {
 		ui.Text(c, lang.T("Token 在 OANDA 后台「管理 API 访问」里生成，只存在这台电脑的设置文件里。")).FontSize(12).TextColor(t.TextMuted)

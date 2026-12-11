@@ -7,10 +7,10 @@ import (
 	"candle/market"
 )
 
-// A dayOpen is a Binance market's price as the day began: its first
-// minute's open, 0 until it is in. Binance's tickers count over the last 24
-// hours; the watchlist and the headline count from 一天的起点, as Binance's
-// app does when set to a day.
+// A dayOpen is a market's price as the day began: its first minute's open,
+// 0 until it is in. Binance's tickers count over the last 24 hours, and
+// OANDA's prices carry no open at all; the watchlist, the headline and
+// OANDA's search rows count from 一天的起点 instead.
 type dayOpen struct {
 	day   int64 // when the day began, Unix ms
 	price float64
@@ -40,9 +40,8 @@ func (a *application) change(sym string, q market.Ticker) (float64, bool) {
 	return q.Last/o.price - 1, true
 }
 
-// askDayOpens asks for the day's opening prices of the Binance markets
-// among syms that lack them, one at a time, and again a minute after one
-// did not come.
+// askDayOpens asks for the day's opening prices of the markets among syms
+// that lack them, one at a time, and again a minute after one did not come.
 func (a *application) askDayOpens(syms []string) {
 	day := a.dayStart(time.Now())
 	var want []string

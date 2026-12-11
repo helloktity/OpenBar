@@ -132,6 +132,7 @@ type application struct {
 	oandaByID    map[string]int
 	oandaKinds   map[string]string
 	oandaLoading bool
+	oandaGen     int // grows when the account changes; a load from before it is dropped
 	oandaFailed  time.Time
 	oandaFetch   func(context.Context) ([]byte, error)
 	// The search's instrument lists, cached on disk so it works before they
@@ -827,8 +828,11 @@ var (
 	// priceHitsListed is how many of the listed results one pass prices: Yahoo
 	// takes one at a time. bqQuoteBatch is how many biquote symbols one call
 	// asks for: its URL takes 300, and 200 leaves room for the longest names.
+	// oandaQuoteBatch keeps OANDA's CSV of instruments short: a long one is
+	// easier to reject whole, and a failed call then costs only that few.
 	priceHitsListed = 15
 	bqQuoteBatch    = 200
+	oandaQuoteBatch = 50
 )
 
 func (a *application) follow(ctx context.Context, feed market.Feed, list []string) {
@@ -1043,6 +1047,10 @@ func (a *application) applyOanda() {
 	a.oanda.Token, a.oanda.Account, a.oanda.Live = a.set.Oanda.Token, a.set.Oanda.Account, a.set.Oanda.Live
 	a.oandaList, a.oandaByID, a.oandaKinds = nil, nil, nil
 	a.oandaFailed = time.Time{}
+	// A load for the old account may still be out: let the new one run, and
+	// ignore the old answer when it comes back.
+	a.oandaGen++
+	a.oandaLoading = false
 	a.searchGen++
 	a.loadOanda()
 	a.watchQuotes()
@@ -1056,6 +1064,7 @@ func (a *application) loadOanda() {
 		return
 	}
 	a.oandaLoading = true
+	gen := a.oandaGen
 	file, fetch := "", a.oandaFetch
 	if a.icons.dir != "" {
 		file = filepath.Join(a.icons.dir, "oanda-symbols-"+a.oanda.Account+".json")
@@ -1088,6 +1097,9 @@ func (a *application) loadOanda() {
 			byID[in.ID] = i
 		}
 		a.post(func() {
+			if gen != a.oandaGen { // the account changed while this was loading
+				return
+			}
 			a.oandaLoading = false
 			if list == nil {
 				a.oandaFailed = time.Now()
@@ -1264,8 +1276,19 @@ func (a *application) priceHits(q string, hits []market.Ticker) {
 					got = append(got, more...)
 				}
 				if oa := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !market.IsOanda(id) }); len(oa) > 0 {
-					more, _ := a.oanda.Quotes(ctx, oa)
-					got = append(got, more...)
+					found := 0
+					for i := 0; i < len(oa); i += oandaQuoteBatch {
+						j := min(i+oandaQuoteBatch, len(oa))
+						more, _ := a.oanda.Quotes(ctx, oa[i:j])
+						got, found = append(got, more...), found+len(more)
+					}
+					if found == 0 { // ask again on the next keystroke, not in 30s
+						a.post(func() {
+							for _, id := range oa {
+								delete(a.priced, id)
+							}
+						})
+					}
 				}
 				if bq := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !market.IsBiquote(id) }); len(bq) > 0 {
 					found := 0

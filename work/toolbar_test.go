@@ -30,9 +30,9 @@ func TestIntervalLabelsStayWhole(t *testing.T) {
 	}
 }
 
-// A bar size on the row that is not the one chosen reads whole as well: its
-// box is taken from the bold weight and its ink from the regular one, and a
-// box a pixel short left 1分 reading 1….
+// A bar size on the row that is not the one chosen reads whole as well: it
+// is drawn in the regular weight, which can fall back to a wider face than
+// the bold's, and a box sized by the bold alone left 1分 reading 1….
 func TestUnchosenIntervalLabelsStayWhole(t *testing.T) {
 	a := testApp()
 	tt := newTester(a, true)

@@ -108,6 +108,9 @@ type settings struct {
 	CustomIntervals []string `json:",omitempty"`
 	// Alerts are the price alerts, of every market: see alerts.go.
 	Alerts []priceAlert `json:",omitempty"`
+	// Oanda is the user's OANDA account: its token and account, and whether
+	// it is the live one. Its markets' bars and prices come with them.
+	Oanda oandaSettings `json:",omitempty"`
 	// Notes are the per-symbol trade journal notes: see notes.go.
 	Notes map[string][]chartNote `json:",omitempty"`
 	// LocalAPI enables the loopback-only HTTP JSON bridge (127.0.0.1) for local
@@ -147,6 +150,14 @@ type settings struct {
 	// dialogs. They are stored as "skip" flags so a settings file written by
 	// an older build keeps the old behaviour: every order asks first.
 	OrderConfirm orderConfirmSettings `json:",omitempty"`
+}
+
+// oandaSettings are what OpenBar needs to ask OANDA: the token and the
+// account it belongs to, and whether that account is the live one.
+type oandaSettings struct {
+	Token   string `json:",omitempty"`
+	Account string `json:",omitempty"`
+	Live    bool   `json:",omitempty"`
 }
 
 // orderConfirmSettings: each true skips that action's confirmation and

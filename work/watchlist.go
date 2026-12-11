@@ -42,6 +42,10 @@ func sectionOf(sym string) string {
 		return "kr"
 	case strings.HasPrefix(sym, "TSE:"), sym == "TVC:NI225":
 		return "jp"
+	case market.IsBiquote(sym):
+		return "bq"
+	case market.IsOanda(sym):
+		return "oanda"
 	case market.IsPerp(sym):
 		return "perp"
 	}

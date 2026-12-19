@@ -1184,6 +1184,7 @@ var en = map[string]string{
 	"个人":      "Personal",
 	"内置":      "Built-in",
 	"名称":      "Name",
+	"脚本名称":    "Script name",
 	"说明":      "Description",
 	"%s 说明":   "%s: description",
 	"分类":      "Category",

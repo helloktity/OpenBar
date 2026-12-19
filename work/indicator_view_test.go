@@ -125,12 +125,14 @@ func TestCustomKindEditButtonDoesNotOverlap(t *testing.T) {
 	shot(t, tt, "custom-kind-edit-fits")
 }
 
-// In 我的脚本, 搜索结果 and 收藏, a custom script row identifies itself by its
-// .pine filename in 名称 and its indicator() title in 说明, while the chart
-// legend keeps its shorttitle/title (TradingView's library/chart split).
+// In 我的脚本, a custom script shows two lines under 脚本名称: the full .pine
+// file name on top and the script's indicator() title (or its error) beneath,
+// across the whole column, so long names are not cut at indNameW; 收藏 and
+// 搜索结果 keep 名称 + 说明, and the chart legend keeps its shorttitle/title.
 func TestCustomScriptListShowsFileNameAndTitle(t *testing.T) {
 	a, dir := customApp(t)
-	write(t, filepath.Join(dir, "custom_file.pine"), `//@version=6
+	longFile := "BigBeluga - Smart Money Concepts"
+	write(t, filepath.Join(dir, longFile+".pine"), `//@version=6
 indicator("Custom Script Title", "CST", overlay = true)
 plot(close, "Close")
 `)
@@ -143,22 +145,30 @@ plot(close, "Close")
 	tt.Frame()
 	tt.Frame()
 
-	row := findBounds(t, tt, lang.F("添加 %s", "custom_file"))
+	if !tt.HasText(lang.T("脚本名称")) || tt.HasText(lang.T("说明")) {
+		t.Fatalf("我的脚本 should have one 脚本名称 column, got %v", tt.Texts())
+	}
+	row := findBounds(t, tt, lang.F("添加 %s", longFile))
+	name, ok := tt.Find(longFile)
+	if !ok || name.W <= indNameW {
+		t.Fatalf("file name box %v (found %v) is no wider than indNameW %v", name, ok, indNameW)
+	}
+	sub := findBounds(t, tt, "Custom Script Title")
+	if sub.Y < name.Y+name.H-1 || sub.Y+sub.H > row.Y+row.H+1 {
+		t.Fatalf("title at %v is not the second line under file name %v in row %v", sub, name, row)
+	}
 	if _, ok := tt.Find(lang.F("添加 %s", "CST")); ok {
 		t.Fatal("我的脚本 used shorttitle instead of the file name")
 	}
-	if !tt.HasText("custom_file") || !tt.HasText("Custom Script Title") {
-		t.Fatalf("expected filename and indicator title in list, got %v", tt.Texts())
-	}
 
-	// Starring works against the file name, and 收藏 keeps the same display.
+	// Starring works against the file name, and 收藏 keeps 名称 + 说明.
 	tt.MoveTo(testPoint(row.X+8, row.Y+row.H/2))
 	tt.Frame()
 	tt.Frame()
-	click(t, tt, lang.F("收藏 %s", "custom_file"))
+	click(t, tt, lang.F("收藏 %s", longFile))
 	click(t, tt, lang.T(indPageFav))
 	tt.Frame()
-	if _, ok := tt.Find(lang.F("添加 %s", "custom_file")); !ok || !tt.HasText("Custom Script Title") {
+	if _, ok := tt.Find(lang.F("添加 %s", longFile)); !ok || !tt.HasText("Custom Script Title") {
 		t.Fatalf("收藏 did not show filename + indicator title: %v", tt.Texts())
 	}
 
@@ -166,7 +176,7 @@ plot(close, "Close")
 	click(t, tt, "搜索指标")
 	tt.Type("CST")
 	tt.Frame()
-	click(t, tt, lang.F("添加 %s", "custom_file"))
+	click(t, tt, lang.F("添加 %s", longFile))
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	tt.Frame()

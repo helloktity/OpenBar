@@ -870,6 +870,7 @@ func (a *application) indPane(t *ui.Theme, k palette, hits []*indKind, searching
 		note(lang.T("点指标前面的 ☆ 收藏，常用的就都在这里。"))
 		return
 	}
+	mine := a.indPage == indPageMine && !searching
 	mixed := searching || a.indPage == indPageFav // the categories mixed: a column says which
 	ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(30), mygostyle.NoShrink(true), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
 		head := func(s string, w float32) ui.Element {
@@ -880,8 +881,12 @@ func (a *application) indPane(t *ui.Theme, k palette, hits []*indKind, searching
 			return e
 		}
 		ui.Box().Style(mygostyle.Width(indStarW), mygostyle.NoShrink(true))
-		head("名称", indNameW)
-		head("说明", 0).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+		if mine {
+			head("脚本名称", 0).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+		} else {
+			head("名称", indNameW)
+			head("说明", 0).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
+		}
 		if mixed {
 			head("分类", indCatW)
 		}
@@ -896,7 +901,7 @@ func (a *application) indPane(t *ui.Theme, k palette, hits []*indKind, searching
 					cat = kind.category
 					ui.Text(lang.T(cat)).Style(mygostyle.FontSize(12), mygostyle.TextColor(t.TextMuted), mygostyle.Padding(14, 12, 6, 12), mygostyle.SingleLine(true))
 				}
-				a.kindRow(t, k, kind, i == a.indIdx, mixed)
+				a.kindRow(t, k, kind, i == a.indIdx, mixed, mine)
 			}
 		})
 	})
@@ -904,8 +909,10 @@ func (a *application) indPane(t *ui.Theme, k palette, hits []*indKind, searching
 
 // kindListName returns the name and description shown for kind in the
 // indicators dialog: built-ins show shorttitle and title, while user scripts
-// follow TradingView's library/chart split — the .pine file stem in 名称
-// and the script's indicator() title in 说明.
+// follow TradingView's library/chart split — the .pine file stem as the name
+// and the script's indicator() title as the description. 我的脚本 stacks them
+// on two lines so a long file name has the whole column; the mixed pages
+// (收藏, 搜索结果) keep the two columns.
 func kindListName(kind *indKind) (name, desc string) {
 	if kind.custom != "" {
 		file := strings.TrimSuffix(filepath.Base(kind.custom), filepath.Ext(kind.custom))
@@ -914,7 +921,7 @@ func kindListName(kind *indKind) (name, desc string) {
 	return kind.short, lang.T(kind.name)
 }
 
-func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, mixed bool) {
+func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, mixed, mine bool) {
 	count := 0
 	for _, ind := range a.indicators {
 		if ind.Kind == kind.key {
@@ -923,7 +930,11 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 	}
 	listName, desc := kindListName(kind)
 	hint, ok := a.liveHint(kind) // ok false greys it out: the market cannot have it
-	row := ui.Row().Key("kind-"+kind.key).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(40), mygostyle.NoShrink(true), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center), mygostyle.Radius(8), mygostyle.Cursor(mygostyle.CursorPointer)).Label(lang.F("添加 %s", listName))
+	rowH := float32(40)
+	if mine {
+		rowH = 52
+	}
+	row := ui.Row().Key("kind-"+kind.key).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(rowH), mygostyle.NoShrink(true), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center), mygostyle.Radius(8), mygostyle.Cursor(mygostyle.CursorPointer)).Label(lang.F("添加 %s", listName))
 	if !ok {
 		row.Style(mygostyle.Cursor(mygostyle.CursorDefault)).Tooltip(hint)
 	}
@@ -959,16 +970,40 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 		}, func() {
 			ui.Box().Style(mygostyle.Width(indStarW), mygostyle.NoShrink(true))
 		})
-		name := ui.Text(listName).Style(mygostyle.FontSize(14), mygostyle.FontWeight(500), mygostyle.Width(indNameW), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
-		descInk := t.TextMuted
-		switch {
-		case kind.broken != "":
-			desc, descInk = kind.broken, k.down
-		case !ok:
-			name.Style(mygostyle.TextColor(t.TextMuted.Alpha(0.6)))
-			desc, descInk = desc+" · "+hint, t.TextMuted.Alpha(0.6)
+		if mine {
+			// 我的脚本: the file name on top, the script's indicator() title
+			// or its error beneath, across the full column width.
+			ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(1)).Children(func() {
+				name := ui.Text(listName).Style(mygostyle.FontSize(14), mygostyle.FontWeight(500), mygostyle.SingleLine(true)).Tooltip(listName)
+				sub, subInk := desc, t.TextMuted
+				switch {
+				case kind.broken != "":
+					sub, subInk = kind.broken, k.down
+				case !ok:
+					name.Style(mygostyle.TextColor(t.TextMuted.Alpha(0.6)))
+					if sub == "" {
+						sub = hint
+					} else {
+						sub = sub + " · " + hint
+					}
+					subInk = t.TextMuted.Alpha(0.6)
+				}
+				if sub != "" && sub != listName {
+					ui.Text(sub).Style(mygostyle.FontSize(12), mygostyle.TextColor(subInk), mygostyle.SingleLine(true)).Tooltip(sub)
+				}
+			})
+		} else {
+			name := ui.Text(listName).Style(mygostyle.FontSize(14), mygostyle.FontWeight(500), mygostyle.Width(indNameW), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
+			descInk := t.TextMuted
+			switch {
+			case kind.broken != "":
+				desc, descInk = kind.broken, k.down
+			case !ok:
+				name.Style(mygostyle.TextColor(t.TextMuted.Alpha(0.6)))
+				desc, descInk = desc+" · "+hint, t.TextMuted.Alpha(0.6)
+			}
+			ui.Text(desc).Style(mygostyle.FontSize(14), mygostyle.TextColor(descInk), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true))
 		}
-		ui.Text(desc).Style(mygostyle.FontSize(14), mygostyle.TextColor(descInk), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true))
 		if mixed {
 			ui.Text(lang.T(cmp.Or(map[string]string{"自定义": indPageMine}[kind.category], kind.category))).Style(mygostyle.FontSize(13), mygostyle.TextColor(t.TextMuted), mygostyle.Width(indCatW), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
 		}

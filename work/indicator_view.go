@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -901,6 +902,18 @@ func (a *application) indPane(t *ui.Theme, k palette, hits []*indKind, searching
 	})
 }
 
+// kindListName returns the name and description shown for kind in the
+// indicators dialog: built-ins show shorttitle and title, while user scripts
+// follow TradingView's library/chart split — the .pine file stem in 名称
+// and the script's indicator() title in 说明.
+func kindListName(kind *indKind) (name, desc string) {
+	if kind.custom != "" {
+		file := strings.TrimSuffix(filepath.Base(kind.custom), filepath.Ext(kind.custom))
+		return cmp.Or(file, kind.short), kind.name
+	}
+	return kind.short, lang.T(kind.name)
+}
+
 func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, mixed bool) {
 	count := 0
 	for _, ind := range a.indicators {
@@ -908,8 +921,9 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 			count++
 		}
 	}
+	listName, desc := kindListName(kind)
 	hint, ok := a.liveHint(kind) // ok false greys it out: the market cannot have it
-	row := ui.Row().Key("kind-"+kind.key).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(40), mygostyle.NoShrink(true), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center), mygostyle.Radius(8), mygostyle.Cursor(mygostyle.CursorPointer)).Label(lang.F("添加 %s", kind.short))
+	row := ui.Row().Key("kind-"+kind.key).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(40), mygostyle.NoShrink(true), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center), mygostyle.Radius(8), mygostyle.Cursor(mygostyle.CursorPointer)).Label(lang.F("添加 %s", listName))
 	if !ok {
 		row.Style(mygostyle.Cursor(mygostyle.CursorDefault)).Tooltip(hint)
 	}
@@ -929,9 +943,9 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 	row.Children(func() {
 		fav := slices.Contains(a.set.FavKinds, kind.key)
 		ui.Show(func() bool { return fav || hovered.Get() }, func() {
-			label, icon, ink := lang.F("收藏 %s", kind.short), starIcon, t.TextMuted
+			label, icon, ink := lang.F("收藏 %s", listName), starIcon, t.TextMuted
 			if fav {
-				label, icon, ink = lang.F("取消收藏 %s", kind.short), starFillIcon, k.amber
+				label, icon, ink = lang.F("取消收藏 %s", listName), starFillIcon, k.amber
 			}
 			st := ui.ButtonBase().Key("fav-"+kind.key).Style(mygostyle.Width(indStarW), mygostyle.Height(indStarW), mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Cursor(mygostyle.CursorPointer)).Label(label).Tooltip(label)
 			if !fav {
@@ -945,8 +959,7 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 		}, func() {
 			ui.Box().Style(mygostyle.Width(indStarW), mygostyle.NoShrink(true))
 		})
-		name := ui.Text(kind.short).Style(mygostyle.FontSize(14), mygostyle.FontWeight(500), mygostyle.Width(indNameW), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
-		desc := lang.T(kind.name)
+		name := ui.Text(listName).Style(mygostyle.FontSize(14), mygostyle.FontWeight(500), mygostyle.Width(indNameW), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
 		descInk := t.TextMuted
 		switch {
 		case kind.broken != "":
@@ -964,7 +977,7 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 			if count > 0 {
 				fixedText(span(lang.F("已添加 %d", count), 12, k.accent, 0))
 				// Takes the one added last off the chart, the list left open.
-				legendButton(t, k, "kind-del-"+kind.key, lang.F("删除 %s", kind.short), clearIcon).OnClick(func() {
+				legendButton(t, k, "kind-del-"+kind.key, lang.F("删除 %s", listName), clearIcon).OnClick(func() {
 					var id int64
 					for _, ind := range a.indicators {
 						if ind.Kind == kind.key {
@@ -975,7 +988,7 @@ func (a *application) kindRow(t *ui.Theme, k palette, kind *indKind, selected, m
 				})
 			}
 			if kind.custom != "" {
-				legendButton(t, k, "edit-"+kind.key, lang.F("编辑 %s", kind.short), editIcon).OnClick(func() {
+				legendButton(t, k, "edit-"+kind.key, lang.F("编辑 %s", listName), editIcon).OnClick(func() {
 					a.openEditor(kind.key, "")
 				})
 			}

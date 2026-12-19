@@ -111,11 +111,11 @@ func TestCustomKindEditButtonDoesNotOverlap(t *testing.T) {
 	click(t, tt, lang.T(indPageMine))
 	tt.Frame()
 	tt.Frame()
-	row := findBounds(t, tt, lang.F("添加 %s", kind.short))
+	row := findBounds(t, tt, lang.F("添加 %s", "overlap"))
 	for _, label := range []string{
 		lang.F("已添加 %d", 1),
-		lang.F("删除 %s", kind.short),
-		lang.F("编辑 %s", kind.short),
+		lang.F("删除 %s", "overlap"),
+		lang.F("编辑 %s", "overlap"),
 	} {
 		b := findBounds(t, tt, label)
 		if !containsBounds(row, b) {
@@ -123,6 +123,56 @@ func TestCustomKindEditButtonDoesNotOverlap(t *testing.T) {
 		}
 	}
 	shot(t, tt, "custom-kind-edit-fits")
+}
+
+// In 我的脚本, 搜索结果 and 收藏, a custom script row identifies itself by its
+// .pine filename in 名称 and its indicator() title in 说明, while the chart
+// legend keeps its shorttitle/title (TradingView's library/chart split).
+func TestCustomScriptListShowsFileNameAndTitle(t *testing.T) {
+	a, dir := customApp(t)
+	write(t, filepath.Join(dir, "custom_file.pine"), `//@version=6
+indicator("Custom Script Title", "CST", overlay = true)
+plot(close, "Close")
+`)
+	files, _ := readScripts(dir, nil)
+	a.takeScripts(files, true)
+
+	tt := newTester(a, true)
+	click(t, tt, "指标")
+	click(t, tt, lang.T(indPageMine))
+	tt.Frame()
+	tt.Frame()
+
+	row := findBounds(t, tt, lang.F("添加 %s", "custom_file"))
+	if _, ok := tt.Find(lang.F("添加 %s", "CST")); ok {
+		t.Fatal("我的脚本 used shorttitle instead of the file name")
+	}
+	if !tt.HasText("custom_file") || !tt.HasText("Custom Script Title") {
+		t.Fatalf("expected filename and indicator title in list, got %v", tt.Texts())
+	}
+
+	// Starring works against the file name, and 收藏 keeps the same display.
+	tt.MoveTo(testPoint(row.X+8, row.Y+row.H/2))
+	tt.Frame()
+	tt.Frame()
+	click(t, tt, lang.F("收藏 %s", "custom_file"))
+	click(t, tt, lang.T(indPageFav))
+	tt.Frame()
+	if _, ok := tt.Find(lang.F("添加 %s", "custom_file")); !ok || !tt.HasText("Custom Script Title") {
+		t.Fatalf("收藏 did not show filename + indicator title: %v", tt.Texts())
+	}
+
+	// Searching by shorttitle or title still matches, and adding puts shorttitle on the chart legend.
+	click(t, tt, "搜索指标")
+	tt.Type("CST")
+	tt.Frame()
+	click(t, tt, lang.F("添加 %s", "custom_file"))
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	tt.Frame()
+	if _, ok := tt.Find("CST"); !ok {
+		t.Fatalf("chart legend did not keep shorttitle CST: %v", tt.Texts())
+	}
 }
 
 func TestIndicatorSearchArrowSelection(t *testing.T) {
